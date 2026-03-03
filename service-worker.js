@@ -1,7 +1,7 @@
 // service-worker.js
 // CineMate PWA Service Worker — caches app shell for offline use
 
-const CACHE_NAME = 'cinemate-v1';
+const CACHE_NAME = 'cinemate-v3';
 
 // App shell files to cache immediately on install
 const APP_SHELL = [
@@ -37,26 +37,30 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Fetch: network-first for TMDB API, cache-first for app shell
+// Fetch: network-first for TMDB API and JS files, cache-first for everything else
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
   // Always go network for TMDB API (live data)
   if (url.hostname === 'api.themoviedb.org' || url.hostname === 'image.tmdb.org') {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        // If offline and we have a cached version, use it
-        return caches.match(event.request);
-      })
+      fetch(event.request).catch(() => caches.match(event.request))
     );
     return;
   }
 
-  // Cache-first for everything else (app shell, fonts, CSS, JS)
+  // Always go network for JS files so updates are picked up immediately
+  if (url.pathname.endsWith('.js')) {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-first for everything else (HTML, CSS, fonts, images)
   event.respondWith(
     caches.match(event.request).then((cached) => {
       return cached || fetch(event.request).then((response) => {
-        // Cache successful GET responses
         if (response && response.status === 200 && event.request.method === 'GET') {
           const clone = response.clone();
           caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));

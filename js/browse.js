@@ -8,18 +8,20 @@ import {
   getCachedWatchlist, getCachedRatings
 } from './db.js';
 
-const isTV = window.location.pathname.includes('tv.html');
+// Check if we're on the TV page by looking at the page title
+// This is more reliable than pathname which can vary by hosting environment
+const isTV = document.title.toLowerCase().includes('tv');
 
 // Valid category slugs — these map directly to TMDB endpoints
 const movieCategories = ['popular', 'top_rated', 'upcoming', 'now_playing'];
-const tvCategories = ['popular', 'top_rated', 'on_the_air', 'airing_today'];
+const tvCategories    = ['popular', 'top_rated', 'on_the_air', 'airing_today'];
 const validCategories = isTV ? tvCategories : movieCategories;
 
 // ── Live state ────────────────────────────────────────────────
 let watchlist = getCachedWatchlist();
-let ratings = getCachedRatings();
+let ratings   = getCachedRatings();
 subscribeWatchlist(list => { watchlist = list; });
-subscribeRatings(r => { ratings = r; });
+subscribeRatings(r      => { ratings   = r;    });
 
 function onCardClick(item) {
   openModal(item, { watchlist, ratings });
@@ -50,8 +52,8 @@ async function loadCategory(cat) {
 
   try {
     const fetchFn = isTV ? getTVByCategory : getMoviesByCategory;
-    const data = await fetchFn(cat);
-    const items = (data.results || []).map(i => ({ ...i, media_type: isTV ? 'tv' : 'movie' }));
+    const data    = await fetchFn(cat);
+    const items   = (data.results || []).map(i => ({ ...i, media_type: isTV ? 'tv' : 'movie' }));
     renderGrid('browse-grid', items, onCardClick);
   } catch {
     showToast('Failed to load. Check your setup.', 'error');
