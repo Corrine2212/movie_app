@@ -1,31 +1,69 @@
-// js/tmdb.js
-const PROXY = '/.netlify/functions/tmdb';
+// js/browse.js — Movies & TV browse pages
 
-const IMG_BASE = 'https://image.tmdb.org/t/p/';
-const POSTER_SM = IMG_BASE + 'w342';
-const BACKDROP_W = IMG_BASE + 'w1280';
+import { showToast, openModal, renderGrid } from './ui.js';
+import { getTitle, getMoviesByCategory, getTVByCategory } from './tmdb.js';
+import {
+    subscribeWatchlist, subscribeRatings,
+    toggleWatchlist, saveRating,
+    getCachedWatchlist, getCachedRatings
+} from './db.js';
 
-async function tmdbFetch(endpoint, params = {}) {
-    const url = new URL(PROXY, window.location.origin);
-    url.searchParams.set('endpoint', endpoint);
-    Object.entries(params).forEach(([k, v]) => url.searchParams.set(k, v));
-    const res = await fetch(url.toString());
-    if (!res.ok) throw new Error(`Proxy error: ${res.status}`);
-    return res.json();
+const isTV = window.location.pathname.includes('tv.html');
+
+// Valid category slugs — these map directly to TMDB endpoints
+const movieCategories = ['popular', 'top_rated', 'upcoming', 'now_playing'];
+const tvCategories = ['popular', 'top_rated', 'on_the_air', 'airing_today'];
+const validCategories = isTV ? tvCategories : movieCategories;
+
+// ── Live state ────────────────────────────────────────────────
+let watchlist = getCachedWatchlist();
+let ratings = getCachedRatings();
+subscribeWatchlist(list => { watchlist = list; });
+subscribeRatings(r => { ratings = r; });
+
+function onCardClick(item) {
+    openModal(item, { watchlist, ratings });
 }
 
-export const getTrending = () => tmdbFetch('/trending/all/week');
-export const getPopularMovies = () => tmdbFetch('/movie/popular');
-export const getTopRatedTV = () => tmdbFetch('/tv/top_rated');
-export const getPopularTV = () => tmdbFetch('/tv/popular');
-export const getTopRatedMovies = () => tmdbFetch('/movie/top_rated');
-export const searchMulti = (q) => tmdbFetch('/search/multi', { query: q, include_adult: false });
-export const getMoviesByCategory = (cat) => tmdbFetch(`/movie/${cat}`);
-export const getTVByCategory = (cat) => tmdbFetch(`/tv/${cat}`);
+window.addEventListener('toggleWatchlist', async ({ detail }) => {
+    const { item, type } = detail;
+    const entry = { id: item.id, type, title: getTitle(item), poster_path: item.poster_path };
+    const nowIn = await toggleWatchlist(entry);
+    showToast(nowIn ? 'Added to watchlist ✓' : 'Removed from watchlist', nowIn ? 'success' : 'default');
+});
 
-export function posterUrl(path) { return path ? `${POSTER_SM}${path}` : 'https://via.placeholder.com/342x513/111111/888888?text=No+Image'; }
-export function backdropUrl(path) { return path ? `${BACKDROP_W}${path}` : ''; }
-export function getTitle(item) { return item.title || item.name || 'Unknown'; }
-export function getYear(item) { return (item.release_date || item.first_air_date || '').slice(0, 4) || '—'; }
-export function getType(item) { return item.media_type || (item.title ? 'movie' : 'tv'); }
-export function getRating(item) { return item.vote_average ? item.vote_average.toFixed(1) : 'N/A'; }
+window.addEventListener('rateItem', ({ detail }) => {
+    saveRating(detail.itemId, detail.rating);
+});
+
+// ── Fetch & render ────────────────────────────────────────────
+async function loadCategory(cat) {
+    // Validate category to prevent arbitrary proxy calls
+    if (!validCategories.includes(cat)) return;
+
+    const grid = document.getElementById('browse-grid');
+    if (grid) {
+        grid.innerHTML = Array(12).fill(0).map(() =>
+            `<div class="card-skeleton"><div class="skeleton-poster"></div></div>`
+        ).join('');
+    }
+
+    try {
+        const fetchFn = isTV ? getTVByCategory : getMoviesByCategory;
+        const data = await fetchFn(cat);
+        const items = (data.results || []).map(i => ({ ...i, media_type: isTV ? 'tv' : 'movie' }));
+        renderGrid('browse-grid', items, onCardClick);
+    } catch {
+        showToast('Failed to load. Check your setup.', 'error');
+    }
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        loadCategory(btn.dataset.category);
+    });
+});
+
+loadCategory('popular');
