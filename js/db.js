@@ -1,24 +1,15 @@
-// js/db.js
-// ─────────────────────────────────────────────────────────────
-// Data layer for CineMate.
-// No login required — each device gets a stable anonymous ID
-// stored in localStorage. All watchlist + ratings live in
-// Firestore under /users/{deviceId}.
-//
-// Every page imports from HERE, not directly from Firebase.
-// If you ever want to add real auth later, you only change this file.
-// ─────────────────────────────────────────────────────────────
+// js/db.js — Data layer: Firestore + localStorage fallback
+// Stores: watchlist, watched list, ratings
 
 import { db } from './firebase-config.js';
 import {
-  doc, getDoc, setDoc, onSnapshot, updateDoc
+  doc, getDoc, setDoc, onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// ── 1. Stable anonymous device ID ───────────────────────────
+// ── Anonymous device ID ──────────────────────────────────────
 function getDeviceId() {
   let id = localStorage.getItem('cm_device_id');
   if (!id) {
-    // Generate a random 20-char ID (crypto is available in all modern browsers)
     const arr = new Uint8Array(15);
     crypto.getRandomValues(arr);
     id = Array.from(arr, b => b.toString(36)).join('').slice(0, 20);
@@ -28,144 +19,101 @@ function getDeviceId() {
 }
 
 export const DEVICE_ID = getDeviceId();
+function userRef() { return doc(db, 'users', DEVICE_ID); }
 
-// Reference to this device's Firestore document
-function userRef() {
-  return doc(db, 'users', DEVICE_ID);
-}
-
-// ── 2. Bootstrap: create doc if first visit ─────────────────
+// Bootstrap doc on first visit
 async function ensureDoc() {
   try {
     const snap = await getDoc(userRef());
     if (!snap.exists()) {
-      await setDoc(userRef(), { watchlist: [], ratings: {} });
+      await setDoc(userRef(), { watchlist: [], watched: [], ratings: {} });
     }
   } catch (e) {
-    console.warn('CineMate: Firestore unavailable, falling back to localStorage.', e);
+    console.warn('Firestore unavailable, using localStorage.', e);
   }
 }
 ensureDoc();
 
-// ── 3. Watchlist ─────────────────────────────────────────────
+// ── Generic Firestore helpers ────────────────────────────────
+async function readField(field, fallback) {
+  try {
+    const snap = await getDoc(userRef());
+    return snap.exists() ? (snap.data()[field] ?? fallback) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
-/**
- * Subscribe to watchlist changes in real-time.
- * callback(list) fires immediately and on every change.
- * Returns an unsubscribe function.
- */
-export function subscribeWatchlist(callback) {
-  return onSnapshot(userRef(), (snap) => {
-    const data = snap.exists() ? snap.data() : {};
-    callback(data.watchlist || []);
+async function writeField(field, value, localKey) {
+  localStorage.setItem(localKey, JSON.stringify(value));
+  try {
+    await setDoc(userRef(), { [field]: value }, { merge: true });
+  } catch (e) {
+    console.warn(`Firestore write failed for ${field}, saved locally.`, e);
+  }
+}
+
+function subscribe(field, localKey, fallback, callback) {
+  return onSnapshot(userRef(), snap => {
+    callback(snap.exists() ? (snap.data()[field] ?? fallback) : fallback);
   }, () => {
-    // Firestore unavailable — fall back to localStorage
-    callback(getLocalWatchlist());
+    try { callback(JSON.parse(localStorage.getItem(localKey) || JSON.stringify(fallback))); }
+    catch { callback(fallback); }
   });
 }
 
-/**
- * Add an item to watchlist.
- * item: { id, type, title, poster_path }
- */
-export async function addToWatchlist(item) {
-  const list = await getWatchlist();
-  if (list.some(w => w.id === item.id && w.type === item.type)) return; // already in
-  const updated = [...list, item];
-  await saveWatchlist(updated);
+// ── WATCHLIST ────────────────────────────────────────────────
+export function subscribeWatchlist(cb) {
+  return subscribe('watchlist', 'cm_watchlist_cache', [], cb);
 }
 
-/**
- * Remove an item from watchlist.
- */
-export async function removeFromWatchlist(id, type) {
-  const list    = await getWatchlist();
-  const updated = list.filter(w => !(w.id === id && w.type === type));
-  await saveWatchlist(updated);
-}
-
-/**
- * Toggle watchlist membership. Returns true if now in list.
- */
 export async function toggleWatchlist(item) {
-  const list   = await getWatchlist();
+  const list   = await readField('watchlist', getLocalWatchlist());
   const inList = list.some(w => w.id === item.id && w.type === item.type);
-  if (inList) {
-    await removeFromWatchlist(item.id, item.type);
-    return false;
-  } else {
-    await addToWatchlist(item);
-    return true;
-  }
+  const updated = inList
+    ? list.filter(w => !(w.id === item.id && w.type === item.type))
+    : [...list, item];
+  await writeField('watchlist', updated, 'cm_watchlist_cache');
+  return !inList;
 }
 
-async function getWatchlist() {
-  try {
-    const snap = await getDoc(userRef());
-    return snap.exists() ? (snap.data().watchlist || []) : [];
-  } catch {
-    return getLocalWatchlist();
-  }
-}
-
-async function saveWatchlist(list) {
-  // Always write to localStorage as a fast cache + offline fallback
-  localStorage.setItem('cm_watchlist_cache', JSON.stringify(list));
-  try {
-    await setDoc(userRef(), { watchlist: list }, { merge: true });
-  } catch (e) {
-    console.warn('Firestore write failed, data saved locally only.', e);
-  }
-}
-
+export function getCachedWatchlist() { return getLocalWatchlist(); }
 function getLocalWatchlist() {
   try { return JSON.parse(localStorage.getItem('cm_watchlist_cache') || '[]'); } catch { return []; }
 }
 
-// ── 4. Ratings ───────────────────────────────────────────────
-
-/**
- * Subscribe to ratings changes in real-time.
- * callback(ratings) — ratings is { "movie_123": 4, "tv_456": 5, ... }
- */
-export function subscribeRatings(callback) {
-  return onSnapshot(userRef(), (snap) => {
-    const data = snap.exists() ? snap.data() : {};
-    callback(data.ratings || {});
-  }, () => {
-    callback(getLocalRatings());
-  });
+// ── WATCHED LIST ─────────────────────────────────────────────
+export function subscribeWatched(cb) {
+  return subscribe('watched', 'cm_watched_cache', [], cb);
 }
 
-/**
- * Save a star rating for an item.
- * itemId: "movie_123" or "tv_456"
- * stars: 1-5
- */
+export async function toggleWatched(item) {
+  const list   = await readField('watched', getLocalWatched());
+  const inList = list.some(w => w.id === item.id && w.type === item.type);
+  const updated = inList
+    ? list.filter(w => !(w.id === item.id && w.type === item.type))
+    : [...list, { id: item.id, type: item.type, title: item.title, poster_path: item.poster_path, watchedAt: Date.now() }];
+  await writeField('watched', updated, 'cm_watched_cache');
+  return !inList;
+}
+
+export function getCachedWatched() { return getLocalWatched(); }
+function getLocalWatched() {
+  try { return JSON.parse(localStorage.getItem('cm_watched_cache') || '[]'); } catch { return []; }
+}
+
+// ── RATINGS ──────────────────────────────────────────────────
+export function subscribeRatings(cb) {
+  return subscribe('ratings', 'cm_ratings_cache', {}, cb);
+}
+
 export async function saveRating(itemId, stars) {
-  const ratings = await getRatings();
+  const ratings = await readField('ratings', getLocalRatings());
   ratings[itemId] = stars;
-  localStorage.setItem('cm_ratings_cache', JSON.stringify(ratings));
-  try {
-    await setDoc(userRef(), { ratings }, { merge: true });
-  } catch (e) {
-    console.warn('Firestore rating write failed, saved locally.', e);
-  }
+  await writeField('ratings', ratings, 'cm_ratings_cache');
 }
 
-async function getRatings() {
-  try {
-    const snap = await getDoc(userRef());
-    return snap.exists() ? (snap.data().ratings || {}) : {};
-  } catch {
-    return getLocalRatings();
-  }
-}
-
+export function getCachedRatings() { return getLocalRatings(); }
 function getLocalRatings() {
   try { return JSON.parse(localStorage.getItem('cm_ratings_cache') || '{}'); } catch { return {}; }
 }
-
-// ── 5. Convenience sync getters (from cache, no await needed) ──
-export function getCachedWatchlist() { return getLocalWatchlist(); }
-export function getCachedRatings()   { return getLocalRatings();   }

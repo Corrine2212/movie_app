@@ -908,3 +908,206 @@ html { -webkit-text-size-adjust: 100%; }
   .filter-bar { padding-left: 4rem; padding-right: 4rem; }
   .search-results-page { padding-left: 4rem; padding-right: 4rem; }
 }
+
+/* ============================
+   NEW FEATURES
+   ============================ */
+
+/* ── Random Pick button ──────────────────────────────────── */
+.btn-ghost {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 400;
+  background: transparent;
+  color: rgba(242,242,242,0.7);
+  padding: 0.65rem 1.2rem;
+  border-radius: var(--radius);
+  border: 1px solid rgba(255,255,255,0.15);
+  transition: background var(--transition), color var(--transition);
+  white-space: nowrap;
+}
+.btn-ghost:hover, .btn-ghost:active {
+  background: rgba(255,255,255,0.1);
+  color: var(--white);
+}
+
+/* ── Watched button ──────────────────────────────────────── */
+.modal-action-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.btn-watched {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: transparent;
+  color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.55rem 1.2rem;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+  white-space: nowrap;
+}
+.btn-watched:hover, .btn-watched:active {
+  border-color: #4ade80;
+  background: rgba(74,222,128,0.1);
+}
+.btn-watched.in-list {
+  border-color: #4ade80;
+  color: #4ade80;
+}
+
+/* ── Trailer button ──────────────────────────────────────── */
+.btn-trailer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 500;
+  background: rgba(229,0,43,0.15);
+  color: #ff6b6b;
+  border: 1px solid rgba(229,0,43,0.4);
+  border-radius: var(--radius);
+  padding: 0.55rem 1.2rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background var(--transition), border-color var(--transition);
+  white-space: nowrap;
+}
+.btn-trailer:hover, .btn-trailer:active {
+  background: rgba(229,0,43,0.25);
+  border-color: var(--red);
+}
+.btn-trailer.hidden { display: none; }
+
+/* ── Modal extra section (cast + similar) ────────────────── */
+.modal-extra {
+  padding: 0 1.25rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.modal-section-title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  letter-spacing: 1.5px;
+  margin-bottom: 0.75rem;
+  color: var(--white);
+}
+
+.loading-text {
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* ── Cast row ────────────────────────────────────────────── */
+.cast-row {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.cast-row::-webkit-scrollbar { display: none; }
+
+.cast-card {
+  flex-shrink: 0;
+  width: 80px;
+  text-align: center;
+}
+.cast-photo {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 50%;
+  background: var(--dark3);
+  display: block;
+  margin-bottom: 0.4rem;
+  border: 2px solid var(--border);
+}
+.cast-name {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cast-character {
+  font-size: 0.65rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+}
+
+/* ── Similar row ─────────────────────────────────────────── */
+.similar-row {
+  display: flex;
+  gap: 0.75rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.similar-row::-webkit-scrollbar { display: none; }
+.similar-row .card { width: 100px; flex-shrink: 0; }
+
+/* ── Tab bar (watchlist/watched) ─────────────────────────── */
+.tab-bar {
+  display: flex;
+  gap: 0;
+  padding: 0 1.25rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.tab-btn {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--muted);
+  padding: 0.6rem 1.25rem;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color var(--transition), border-color var(--transition);
+  cursor: pointer;
+  background: none;
+  border-left: none;
+  border-right: none;
+  border-top: none;
+}
+.tab-btn.active {
+  color: var(--white);
+  border-bottom-color: var(--gold);
+}
+.tab-btn:hover { color: var(--white); }
+
+/* ── Genre bar (second filter row) ──────────────────────── */
+#genre-bar {
+  margin-top: -0.25rem;
+  margin-bottom: 1rem;
+}
+
+/* Desktop overrides for new elements */
+@media (min-width: 768px) {
+  .modal-extra { padding: 0 2rem 2rem; }
+  .cast-card   { width: 90px; }
+  .cast-photo  { width: 90px; height: 90px; }
+  .similar-row .card { width: 120px; }
+  .tab-bar     { padding: 0 2.5rem; }
+  #genre-bar   { padding: 0 2.5rem; }
+}
+@media (min-width: 1200px) {
+  .tab-bar   { padding: 0 4rem; }
+  #genre-bar { padding: 0 4rem; }
+}

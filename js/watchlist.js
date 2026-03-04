@@ -1,65 +1,86 @@
-// js/watchlist.js — Watchlist page with real-time Firestore sync
+// js/watchlist.js — Watchlist page
 
 import { showToast, openModal, renderGrid } from './ui.js';
 import { getTitle } from './tmdb.js';
 import {
-  subscribeWatchlist, subscribeRatings,
-  toggleWatchlist, saveRating,
-  getCachedWatchlist, getCachedRatings
+  subscribeWatchlist, subscribeWatched, subscribeRatings,
+  toggleWatchlist, toggleWatched, saveRating,
+  getCachedWatchlist, getCachedWatched, getCachedRatings
 } from './db.js';
 
 let watchlist = getCachedWatchlist();
+let watched   = getCachedWatched();
 let ratings   = getCachedRatings();
 
 function onCardClick(item) {
-  openModal(item, { watchlist, ratings });
+  openModal(item, { watchlist, watched, ratings, onSimilarClick: onCardClick });
 }
 
+window.addEventListener('openModal',       ({ detail }) => onCardClick(detail));
 window.addEventListener('toggleWatchlist', async ({ detail }) => {
   const { item, type } = detail;
   const entry = { id: item.id, type, title: getTitle(item), poster_path: item.poster_path };
   const nowIn = await toggleWatchlist(entry);
   showToast(nowIn ? 'Added to watchlist ✓' : 'Removed from watchlist', nowIn ? 'success' : 'default');
-  // renderWatchlist will be called automatically by the subscription below
 });
-
+window.addEventListener('toggleWatched', async ({ detail }) => {
+  const { item, type } = detail;
+  const entry = { id: item.id, type, title: getTitle(item), poster_path: item.poster_path };
+  const nowIn = await toggleWatched(entry);
+  showToast(nowIn ? 'Marked as watched ✓' : 'Removed from watched', nowIn ? 'success' : 'default');
+});
 window.addEventListener('rateItem', ({ detail }) => {
   saveRating(detail.itemId, detail.rating);
 });
 
-// ── Subscribe — re-renders whenever Firestore changes ────────
-subscribeWatchlist(list => {
-  watchlist = list;
-  renderWatchlist();
-});
-subscribeRatings(r => {
-  ratings = r;
+// Re-render whenever Firestore changes
+subscribeWatchlist(list => { watchlist = list; renderList(); });
+subscribeWatched(list   => { watched   = list; });
+subscribeRatings(r      => { ratings   = r;    });
+
+// ── Tab state ─────────────────────────────────────────────────
+let activeTab = 'watchlist'; // or 'watched'
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTab = btn.dataset.tab;
+    renderList();
+  });
 });
 
-// ── Render ───────────────────────────────────────────────────
-function renderWatchlist() {
+function renderList() {
   const subtitle  = document.getElementById('watchlist-subtitle');
   const container = document.getElementById('watchlist-container');
   if (!container) return;
 
-  if (watchlist.length === 0) {
-    if (subtitle) subtitle.textContent = '';
+  const list = activeTab === 'watchlist' ? watchlist : watched;
+  const emptyMsg = activeTab === 'watchlist'
+    ? 'Browse movies & TV shows and tap + Watchlist to save them here.'
+    : 'Open any movie or TV show and tap 👁 Mark Watched.';
+  const emptyTitle = activeTab === 'watchlist' ? 'Your Watchlist is Empty' : 'Nothing Watched Yet';
+
+  if (subtitle) subtitle.textContent = list.length
+    ? `${list.length} title${list.length !== 1 ? 's' : ''}`
+    : '';
+
+  if (list.length === 0) {
     container.innerHTML = `
       <div class="empty-state">
-        <div class="empty-icon">🎬</div>
-        <h3>Your Watchlist is Empty</h3>
-        <p>Browse movies &amp; TV shows and tap + Watchlist to save them here.</p>
+        <div class="empty-icon">${activeTab === 'watchlist' ? '🎬' : '👁'}</div>
+        <h3>${emptyTitle}</h3>
+        <p>${emptyMsg}</p>
       </div>`;
     return;
   }
 
-  if (subtitle) subtitle.textContent = `${watchlist.length} title${watchlist.length !== 1 ? 's' : ''} saved`;
-
   container.innerHTML = `<div class="watchlist-grid" id="watchlist-grid"></div>`;
-
-  const items = watchlist.map(w => ({
+  const items = list.map(w => ({
     id: w.id, title: w.title, poster_path: w.poster_path,
     media_type: w.type, vote_average: 0
   }));
   renderGrid('watchlist-grid', items, onCardClick);
 }
+
+renderList();

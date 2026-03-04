@@ -3,19 +3,27 @@
 import { searchMulti, getTitle } from './tmdb.js';
 import { showToast, openModal, renderGrid } from './ui.js';
 import {
-  subscribeWatchlist, subscribeRatings,
-  toggleWatchlist, saveRating,
-  getCachedWatchlist, getCachedRatings
+  subscribeWatchlist, subscribeWatched, subscribeRatings,
+  toggleWatchlist, toggleWatched, saveRating,
+  getCachedWatchlist, getCachedWatched, getCachedRatings
 } from './db.js';
 
 let watchlist = getCachedWatchlist();
+let watched   = getCachedWatched();
 let ratings   = getCachedRatings();
 subscribeWatchlist(list => { watchlist = list; });
+subscribeWatched(list   => { watched   = list; });
 subscribeRatings(r      => { ratings   = r;    });
 
 function onCardClick(item) {
-  openModal(item, { watchlist, ratings });
+  openModal(item, { watchlist, watched, ratings, onSimilarClick: onCardClick });
 }
+
+window.addEventListener('toggleWatched', async ({ detail }) => {
+  const { item, type } = detail;
+  const entry = { id: item.id, type, title: getTitle(item), poster_path: item.poster_path };
+  await toggleWatched(entry);
+});
 
 window.addEventListener('toggleWatchlist', async ({ detail }) => {
   const { item, type } = detail;

@@ -1,35 +1,41 @@
 // js/main.js — Home page
 
-import { getTrending, getPopularMovies, getTopRatedTV, searchMulti,
-         posterUrl, backdropUrl, getTitle, getYear, getType, getRating } from './tmdb.js';
-import { showToast, renderSkeletons, renderRow, openModal } from './ui.js';
+import { getTrending, getPopularMovies, getTopRatedTV,
+         backdropUrl, getTitle, getYear, getType, getRating } from './tmdb.js';
+import { showToast, renderSkeletons, renderRow, openModal, closeModal } from './ui.js';
 import {
-  subscribeWatchlist, subscribeRatings,
-  toggleWatchlist, saveRating,
-  getCachedWatchlist, getCachedRatings
+  subscribeWatchlist, subscribeWatched, subscribeRatings,
+  toggleWatchlist, toggleWatched, saveRating,
+  getCachedWatchlist, getCachedWatched, getCachedRatings
 } from './db.js';
 
-// ── Live state from Firestore ────────────────────────────────
+// ── Live state ────────────────────────────────────────────────
 let watchlist = getCachedWatchlist();
+let watched   = getCachedWatched();
 let ratings   = getCachedRatings();
 
 subscribeWatchlist(list => { watchlist = list; });
+subscribeWatched(list   => { watched   = list; });
 subscribeRatings(r      => { ratings   = r;    });
 
-// ── Card click ───────────────────────────────────────────────
+// ── Card / modal helpers ──────────────────────────────────────
 function onCardClick(item) {
-  openModal(item, { watchlist, ratings });
+  openModal(item, { watchlist, watched, ratings, onSimilarClick: onCardClick });
 }
 
-// ── Watchlist toggle (from modal or hero button) ─────────────
+window.addEventListener('openModal',       ({ detail }) => onCardClick(detail));
 window.addEventListener('toggleWatchlist', async ({ detail }) => {
   const { item, type } = detail;
-  const entry  = { id: item.id, type, title: getTitle(item), poster_path: item.poster_path };
-  const nowIn  = await toggleWatchlist(entry);
+  const entry = { id: item.id, type, title: getTitle(item), poster_path: item.poster_path };
+  const nowIn = await toggleWatchlist(entry);
   showToast(nowIn ? 'Added to watchlist ✓' : 'Removed from watchlist', nowIn ? 'success' : 'default');
 });
-
-// ── Star rating ──────────────────────────────────────────────
+window.addEventListener('toggleWatched', async ({ detail }) => {
+  const { item, type } = detail;
+  const entry = { id: item.id, type, title: getTitle(item), poster_path: item.poster_path };
+  const nowIn = await toggleWatched(entry);
+  showToast(nowIn ? 'Marked as watched ✓' : 'Removed from watched', nowIn ? 'success' : 'default');
+});
 window.addEventListener('rateItem', ({ detail }) => {
   saveRating(detail.itemId, detail.rating);
 });
@@ -79,7 +85,6 @@ function updateHero(item) {
   if (title) title.textContent = getTitle(item);
   if (ov)    ov.textContent    = item.overview || '';
   if (badge) badge.textContent = item.media_type === 'tv' ? 'TRENDING TV' : 'TRENDING';
-
   if (meta) {
     meta.innerHTML = `
       <span class="rating">★ ${getRating(item)}</span>
@@ -112,6 +117,13 @@ document.getElementById('hero')?.addEventListener('touchend', e => {
   }
 });
 
+// ── RANDOM PICK ───────────────────────────────────────────────
+document.getElementById('random-pick-btn')?.addEventListener('click', () => {
+  if (heroItems.length === 0) return;
+  const pick = heroItems[Math.floor(Math.random() * heroItems.length)];
+  onCardClick(pick);
+});
+
 // ── INIT ─────────────────────────────────────────────────────
 async function init() {
   renderSkeletons('trending-row');
@@ -134,7 +146,7 @@ async function init() {
 
   } catch (err) {
     console.error(err);
-    showToast('Failed to load — check your TMDB API key', 'error');
+    showToast('Failed to load — check your TMDB key', 'error');
   }
 }
 

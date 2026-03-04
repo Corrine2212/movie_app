@@ -2,15 +2,17 @@
 
 import { searchMulti, posterUrl, getTitle, getYear, getRating } from './tmdb.js';
 import { openModal } from './ui.js';
-import { getCachedWatchlist, getCachedRatings, subscribeWatchlist, subscribeRatings } from './db.js';
+import { getCachedWatchlist, getCachedWatched, getCachedRatings, subscribeWatchlist, subscribeWatched, subscribeRatings } from './db.js';
 
 let watchlist = getCachedWatchlist();
+let watched   = getCachedWatched();
 let ratings   = getCachedRatings();
 subscribeWatchlist(list => { watchlist = list; });
+subscribeWatched(list   => { watched   = list; });
 subscribeRatings(r      => { ratings   = r;    });
 
 function onItemClick(item) {
-  openModal(item, { watchlist, ratings });
+  openModal(item, { watchlist, watched, ratings });
 }
 
 const isPagesDirPage = window.location.pathname.includes('/pages/');

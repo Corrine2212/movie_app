@@ -65,6 +65,7 @@
       <div class="hero-actions">
         <button class="btn-primary" id="hero-details-btn">More Info</button>
         <button class="btn-secondary" id="hero-watchlist-btn">+ Watchlist</button>
+        <button class="btn-ghost" id="random-pick-btn">🎲 Random Pick</button>
       </div>
     </div>
     <div class="hero-dots" id="hero-dots"></div>
@@ -86,10 +87,10 @@
     </section>
   </main>
 
-  <!-- DETAIL MODAL -->
+    <!-- DETAIL MODAL -->
   <div class="modal-overlay hidden" id="modal-overlay">
     <div class="modal" id="modal">
-      <button class="modal-close" id="modal-close" aria-label="Close">✕</button>
+      <button class="modal-close" id="modal-close" aria-label="Close">&#x2715;</button>
       <div class="modal-backdrop" id="modal-backdrop"></div>
       <div class="modal-body">
         <div class="modal-poster-wrap">
@@ -106,9 +107,17 @@
               <p class="rating-label">Your Rating</p>
               <div class="star-rating" id="star-rating"></div>
             </div>
-            <button class="btn-watchlist" id="modal-watchlist-btn">+ Watchlist</button>
+            <div class="modal-action-btns">
+              <button class="btn-watchlist" id="modal-watchlist-btn">+ Watchlist</button>
+              <button class="btn-watched"   id="modal-watched-btn">&#x1F441; Mark Watched</button>
+              <a class="btn-trailer hidden" id="modal-trailer-btn" target="_blank" rel="noopener">&#x25B6; Trailer</a>
+            </div>
           </div>
         </div>
+      </div>
+      <div class="modal-extra">
+        <div id="modal-cast"></div>
+        <div id="modal-similar"></div>
       </div>
     </div>
   </div>
